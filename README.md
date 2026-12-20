@@ -1,34 +1,41 @@
-# The history of religion
+# History of Religion
 
-A Next.js skeleton for a survey of the history of religion and the religious landscape of the present. The site has a landing page, a shared layout, and placeholder routes. There is no finished narrative, data, or research logic. Each section is marked TODO so the owner can fill it in.
+A survey of religious history and the religious landscape today, published as a zero-dependency static site from the research files in `research/`.
 
-## Topic
+The site compiles the locked brief, `findings.tsv`, `findings-log.md`, and the wiki (syntheses, sources, entities, concepts) into `_site/`. It does not invent counts. Wiki pages remain `LEGACY-UNVERIFIED` while `research/raw/` is empty.
 
-Religion is older than written history, and it is still changing. This project is meant to hold a single survey of that span: how ritual and tradition took shape, how the traditions usually called world religions developed, how secularization and religious non-affiliation entered the picture, and what the landscape looks like now. Nothing in the app argues those points yet. The pages only reserve the structure.
+## Build
 
-## Planned sections
-
-| Route | Section | What it is for |
-| --- | --- | --- |
-| `/` | Landing | Entry point and links into the outline |
-| `/overview` | Overview | Definitions, questions, method, and limits |
-| `/timeline` | Timeline | Prehistoric to modern eras, still undated |
-| `/religions` | Major world religions | Empty slots for the major traditions, and a note that the category is incomplete |
-| `/secularization` | Secularization and the nones | The secularization debate and people with no religious affiliation |
-| `/today` | Where we are today | A present-day snapshot, not yet written |
-| `/sources` | Sources | An empty shelf for texts, surveys, and data sets |
-
-## Run locally
+Node.js is the only requirement. No npm packages are used.
 
 ```bash
-npm install
-npm run dev
+node scripts/build.js
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+That writes `_site/index.html`, `_site/.nojekyll`, relative `./` assets, and a hash-routed client so the site works under a project path such as `https://acolyer13.github.io/history-of-religion/`.
 
-To check a production build:
+Open `_site/index.html` through a local static server:
 
 ```bash
-npm run build
+python3 -m http.server 8080 --directory _site
 ```
+
+Then visit [http://localhost:8080](http://localhost:8080).
+
+## What the site contains
+
+- Eight brief questions, grouped as modern demographic surveys (Q1–Q4) and primary inscriptions or texts (Q5–Q8)
+- A filterable explorer of every row in `research/findings.tsv`
+- Wiki syntheses, sources, entities, and concepts, with Markdown rendering and `[[wiki-link]]` cross-links
+- Full-text client-side search
+- Light and dark themes
+
+## Research files
+
+Locked provenance stays byte-for-byte:
+
+- `research/research-brief.md`
+- `research/findings.tsv`
+- `research/findings-log.md`
+
+See [`research/AGENTS.md`](research/AGENTS.md) for the wiki schema.
