@@ -15,7 +15,19 @@ const EXPECTED = {
   concepts: 8,
   syntheses: 9,
   findings: 60,
+  survey: 8,
 };
+
+const SURVEY_ORDER = [
+  "what-is-orthodoxy",
+  "christians",
+  "muslims",
+  "hindus",
+  "buddhists",
+  "jews",
+  "unaffiliated-orthodoxy",
+  "other-religions",
+];
 
 const SYNTHESIS_ORDER = [
   "q1-2020-global-religious-counts",
@@ -217,6 +229,9 @@ function pageHref(slug, catalog) {
   if (page.type === "source") return "#/sources/" + slug;
   if (page.type === "entity") return "#/entities/" + slug;
   if (page.type === "concept") return "#/concepts/" + slug;
+  if (page.type === "survey") {
+    return slug === "what-is-orthodoxy" ? "#/orthodoxy" : "#/religions/" + slug;
+  }
   return "#/page/" + slug;
 }
 
@@ -481,11 +496,13 @@ function collectAllowlist() {
   const entities = listMarkdown(path.join(RESEARCH, "wiki", "entities"));
   const concepts = listMarkdown(path.join(RESEARCH, "wiki", "concepts"));
   const syntheses = listMarkdown(path.join(RESEARCH, "wiki", "syntheses"));
+  const survey = listMarkdown(path.join(RESEARCH, "survey"));
 
   if (sources.length !== EXPECTED.sources) fail("expected " + EXPECTED.sources + " sources, found " + sources.length);
   if (entities.length !== EXPECTED.entities) fail("expected " + EXPECTED.entities + " entities, found " + entities.length);
   if (concepts.length !== EXPECTED.concepts) fail("expected " + EXPECTED.concepts + " concepts, found " + concepts.length);
   if (syntheses.length !== EXPECTED.syntheses) fail("expected " + EXPECTED.syntheses + " syntheses, found " + syntheses.length);
+  if (survey.length !== EXPECTED.survey) fail("expected " + EXPECTED.survey + " survey pages, found " + survey.length);
 
   const synthesisSlugs = syntheses.map((file) => path.basename(file, ".md")).sort();
   const expectedSynth = SYNTHESIS_ORDER.slice().sort();
@@ -493,10 +510,17 @@ function collectAllowlist() {
     fail("synthesis slugs do not match the expected q1–q8 set plus wiki-migration-blockers");
   }
 
+  const surveySlugs = survey.map((file) => path.basename(file, ".md")).sort();
+  const expectedSurvey = SURVEY_ORDER.slice().sort();
+  if (surveySlugs.join(",") !== expectedSurvey.join(",")) {
+    fail("survey slugs do not match the expected orthodoxy set");
+  }
+
   sources.forEach((file) => add(file, "source"));
   entities.forEach((file) => add(file, "entity"));
   concepts.forEach((file) => add(file, "concept"));
   syntheses.forEach((file) => add(file, "synthesis"));
+  survey.forEach((file) => add(file, "survey"));
 
   return files;
 }
@@ -541,10 +565,10 @@ function buildIndexHtml(corpus) {
       <main id="view">
         <noscript>
           <h1>History of Religion</h1>
-          <p>This static site needs JavaScript for hash routing. The compiled corpus contains ${counts.findings} findings rows, ${counts.syntheses} syntheses, ${counts.sources} sources, ${counts.entities} entities, and ${counts.concepts} concepts.</p>
+          <p>This static site needs JavaScript for hash routing. The compiled corpus contains ${counts.findings} findings rows, ${counts.syntheses} syntheses, ${counts.sources} sources, ${counts.entities} entities, ${counts.concepts} concepts, and ${counts.survey} survey pages.</p>
         </noscript>
       </main>
-      <p class="footer-note">Figures and quotations are copied from <code>research/</code>. Wiki pages stay LEGACY-UNVERIFIED. Hash routes keep the site usable under a GitHub Pages project path.</p>
+      <p class="footer-note">Figures and quotations are copied from <code>research/</code>. Wiki pages stay LEGACY-UNVERIFIED. Survey pages on orthodoxy name their sources and label contested or tradition-internal claims. Hash routes keep the site usable under a GitHub Pages project path.</p>
     </div>
   </div>
   <script src="./assets/app.js"></script>
@@ -576,6 +600,20 @@ function verifyOutput(corpus) {
   if (corpus.pages.filter((p) => p.type === "synthesis").length !== EXPECTED.syntheses) {
     fail("corpus syntheses count mismatch");
   }
+  if (corpus.pages.filter((p) => p.type === "survey").length !== EXPECTED.survey) {
+    fail("corpus survey count mismatch");
+  }
+  const orthodoxy = corpus.pages.find((p) => p.slug === "what-is-orthodoxy");
+  if (!orthodoxy || !/Four questions used on every page/i.test(orthodoxy.html)) {
+    fail("overview survey page is missing the comparison frame");
+  }
+  corpus.pages
+    .filter((p) => p.type === "survey" && p.slug !== "what-is-orthodoxy")
+    .forEach((page) => {
+      if (!/What is orthodoxy\?/i.test(page.html)) {
+        fail("survey page " + page.slug + " is missing a What is orthodoxy? section");
+      }
+    });
   const ids = new Set(corpus.findings.map((row) => row.id));
   if (ids.size !== corpus.findings.length) fail("duplicate finding ids");
   ["c1-01", "c5-03", "c5-04", "c9-01"].forEach((id) => {
@@ -646,7 +684,10 @@ function main() {
     });
   });
 
+  const seenSlugs = new Set();
   pages.forEach((page) => {
+    if (seenSlugs.has(page.slug)) fail("duplicate page slug " + page.slug);
+    seenSlugs.add(page.slug);
     page.html = renderMarkdown(page.body, catalog, findingIds).replace(
       /^<h1\b[^>]*>[\s\S]*?<\/h1>\n?/,
       ""
@@ -668,9 +709,20 @@ function main() {
       sources: pages.filter((p) => p.type === "source").length,
       entities: pages.filter((p) => p.type === "entity").length,
       concepts: pages.filter((p) => p.type === "concept").length,
+      survey: pages.filter((p) => p.type === "survey").length,
       pages: pages.length,
     },
     questions: QUESTIONS,
+    survey: SURVEY_ORDER.map((slug) => {
+      const page = pages.find((item) => item.slug === slug);
+      if (!page) fail("missing survey page " + slug);
+      return {
+        slug,
+        title: page.title,
+        kind: (page.meta && page.meta.kind) || "",
+        href: slug === "what-is-orthodoxy" ? "#/orthodoxy" : "#/religions/" + slug,
+      };
+    }),
     findings,
     pages: pages.map((page) => ({
       slug: page.slug,
@@ -718,7 +770,9 @@ function main() {
       corpus.counts.entities +
       " entities, " +
       corpus.counts.concepts +
-      " concepts"
+      " concepts, " +
+      corpus.counts.survey +
+      " survey pages"
   );
 }
 
