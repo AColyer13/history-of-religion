@@ -290,6 +290,7 @@ input[type="search"], select {
   vertical-align: top;
 }
 .prose th { font-family: var(--sans); font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.prose th:first-child, .prose td:first-child { white-space: nowrap; }
 .wiki-link { font-variant: small-caps; letter-spacing: 0.02em; }
 .claim-link { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 

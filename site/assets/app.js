@@ -38,6 +38,9 @@
     if (head === "entities") return { name: "catalog", params: { type: "entity" }, query };
     if (head === "concepts" && a) return { name: "page", params: { slug: a }, query };
     if (head === "concepts") return { name: "catalog", params: { type: "concept" }, query };
+    if (head === "orthodoxy") return { name: "page", params: { slug: "what-is-orthodoxy" }, query };
+    if (head === "religions" && a) return { name: "page", params: { slug: a }, query };
+    if (head === "religions") return { name: "catalog", params: { type: "survey" }, query };
     if (head === "findings" && a) return { name: "finding", params: { id: a }, query };
     if (head === "findings") return { name: "findings", params: {}, query };
     if (head === "page" && a) return { name: "page", params: { slug: a }, query };
@@ -64,6 +67,9 @@
     if (page.type === "source") return "#/sources/" + page.slug;
     if (page.type === "entity") return "#/entities/" + page.slug;
     if (page.type === "concept") return "#/concepts/" + page.slug;
+    if (page.type === "survey") {
+      return page.slug === "what-is-orthodoxy" ? "#/orthodoxy" : "#/religions/" + page.slug;
+    }
     return "#/page/" + page.slug;
   }
 
@@ -105,6 +111,14 @@
         ${link("#/brief", "Research brief")}
         ${link("#/findings", "Findings explorer")}
         ${link("#/search", "Search")}
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">Orthodoxy</p>
+        ${link("#/orthodoxy", "What is orthodoxy?")}
+        ${(state.corpus.survey || [])
+          .filter((item) => item.slug !== "what-is-orthodoxy")
+          .map((item) => link(item.href, item.title, "sub"))
+          .join("")}
       </div>
       <div class="nav-group">
         <p class="nav-label">Modern landscape</p>
@@ -154,6 +168,7 @@
           <span class="chip">${c.counts.sources} sources</span>
           <span class="chip">${c.counts.entities} entities</span>
           <span class="chip">${c.counts.concepts} concepts</span>
+          <span class="chip">${c.counts.survey || 0} survey pages</span>
           ${statusPills(c.findings)}
         </div>
       </header>
@@ -171,6 +186,26 @@
               <p>${escapeHtml(row.claim)}</p>
             </article>`
             )
+            .join("")}
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>What is orthodoxy for each religion?</h2>
+        <p class="muted">Survey pages for every group this site already counts. Each page asks what that tradition treats as right belief and right practice, who decides, and how dissent was handled. Where a tradition has no single orthodoxy, the page says so.</p>
+        <div class="grid">
+          ${(c.survey || [])
+            .map((item) => {
+              const page = pageBySlug(item.slug);
+              return `
+              <article class="card">
+                <a class="cover" href="${item.href}">
+                  <p class="kicker">${item.slug === "what-is-orthodoxy" ? "Overview" : item.kind === "category" ? "Survey category" : "Religion"}</p>
+                  <h3>${escapeHtml(item.title)}</h3>
+                  <p>${escapeHtml(page ? page.excerpt : "")}</p>
+                </a>
+              </article>`;
+            })
             .join("")}
         </div>
       </section>
@@ -228,15 +263,27 @@
       source: "Sources",
       entity: "Entities",
       concept: "Concepts",
+      survey: "Religions and orthodoxy",
     };
     const pages = state.corpus.pages
       .filter((p) => p.type === type)
-      .sort((a, b) => a.slug.localeCompare(b.slug));
+      .sort((a, b) => {
+        if (type === "survey") {
+          const order = (state.corpus.survey || []).map((item) => item.slug);
+          return order.indexOf(a.slug) - order.indexOf(b.slug);
+        }
+        return a.slug.localeCompare(b.slug);
+      });
+    const surveyCatalog = type === "survey";
     return `
       <header class="hero">
-        <p class="kicker">Wiki catalog</p>
+        <p class="kicker">${surveyCatalog ? "Survey catalog" : "Wiki catalog"}</p>
         <h1>${labels[type] || type}</h1>
-        <p class="lede">${pages.length} pages compiled from <code>research/wiki/</code>. Status on every seeded page is LEGACY-UNVERIFIED.</p>
+        <p class="lede">${
+          surveyCatalog
+            ? pages.length + " survey pages compiled from <code>research/survey/</code>. These essays name their sources. They are not wiki KEEP judgments."
+            : pages.length + " pages compiled from <code>research/wiki/</code>. Status on every seeded page is LEGACY-UNVERIFIED."
+        }</p>
       </header>
       <div class="grid">
         ${pages
@@ -269,9 +316,11 @@
         </div>
       </header>
       ${
-        page.wiki_status
-          ? `<div class="banner">This page is compiled from the wiki without changing its claims. A legacy <code>kept</code> cell is not a wiki KEEP. Raw originals are missing.</div>`
-          : ""
+        page.type === "survey"
+          ? `<div class="banner">Survey essay. Claims name their sources. Contested and tradition-internal claims are labeled. This page does not change the locked findings or the wiki statuses.</div>`
+          : page.wiki_status
+            ? `<div class="banner">This page is compiled from the wiki without changing its claims. A legacy <code>kept</code> cell is not a wiki KEEP. Raw originals are missing.</div>`
+            : ""
       }
       <article class="prose">${page.html}</article>
     `;
@@ -420,6 +469,7 @@
           Sources: "source",
           Entities: "entity",
           Concepts: "concept",
+          Survey: "survey",
         };
         if (type === "Findings") return;
         if (type && page.type !== typeMap[type]) {
@@ -455,7 +505,7 @@
       <header class="hero">
         <p class="kicker">Client-side index</p>
         <h1>Search</h1>
-        <p class="lede">Full-text search across syntheses, findings, sources, entities, concepts, the brief, and the logs. No network request is made.</p>
+        <p class="lede">Full-text search across syntheses, findings, sources, entities, concepts, survey pages, the brief, and the logs. No network request is made.</p>
       </header>
       <form class="filters" id="search-form">
         <label>Query
@@ -464,7 +514,7 @@
         <label>Type
           <select name="type">
             <option value="">All</option>
-            ${["Syntheses", "Findings", "Sources", "Entities", "Concepts"]
+            ${["Syntheses", "Findings", "Sources", "Entities", "Concepts", "Survey"]
               .map((label) => `<option value="${label}"${type === label ? " selected" : ""}>${label}</option>`)
               .join("")}
           </select>
